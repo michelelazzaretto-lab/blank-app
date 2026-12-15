@@ -771,7 +771,7 @@ def main() -> None:
         with category_cols[2]:
             num_young = st.number_input("Youth (born 2002-2010)\n_Youth (nati dal 2002 al 2010)_", min_value=0, max_value=20, value=0)
         with category_cols[3]:
-            num_senior = st.number_input("Senior (born before 2002)\n_Senior (nati prima del 2002)_", min_value=0, max_value=20, value=0)
+            num_senior = st.number_input("Senior (born before 1962)\n_Senior (nati prima del 1962)_", min_value=0, max_value=20, value=0)
         with category_cols[4]:
             num_baby = st.number_input("Baby (born from 2019 onwards)\n_Baby (nati dal 2019 in avanti)_", min_value=0, max_value=20, value=0)
 
