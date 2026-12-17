@@ -11,7 +11,6 @@ LOGO_URL = "https://myholiday.krossbooking.com/images/21/logo-sidebar-desktop.pn
 
 PREDEFINED_RECIPIENT = ""
 INFO_RECIPIENT = "info@myholidaylivigno.com"
-INSURANCE_DAILY_PRICE = 1.0  # euro a persona al giorno, mai scontata
 
 PERIOD_PRIORITY = {
     "promozionale": 0,
@@ -183,7 +182,7 @@ def choose_skipass_period(start_date, num_days):
     return best_period
 
 
-def calculate_total_price(start_date, num_days, num_adulti, num_ridotti, num_young, num_senior, num_baby, insurance=False):
+def calculate_total_price(start_date, num_days, num_adulti, num_ridotti, num_young, num_senior, num_baby):
     daily_details = []
     category_totals = {
         "adult": 0.0,
@@ -195,7 +194,6 @@ def calculate_total_price(start_date, num_days, num_adulti, num_ridotti, num_you
     segment_summary = []
     total_skiers = num_adulti + num_ridotti + num_young + num_senior + num_baby
     deposit_total = total_skiers * 5.0
-    insurance_total = total_skiers * num_days * INSURANCE_DAILY_PRICE if insurance else 0.0
 
     reservation_period = choose_skipass_period(start_date, num_days)
 
@@ -252,7 +250,7 @@ def calculate_total_price(start_date, num_days, num_adulti, num_ridotti, num_you
     category_totals["baby"] += num_baby * segment_prices.get("baby", 0.0)
 
     tariff_total = sum(category_totals.values())
-    total = tariff_total + deposit_total + insurance_total
+    total = tariff_total + deposit_total
 
     pricing_summary = [
         {
@@ -291,14 +289,8 @@ def calculate_total_price(start_date, num_days, num_adulti, num_ridotti, num_you
             "Totale categoria": f"€ {deposit_total:.2f}",
             "Prezzo medio/giorno": f"€ {deposit_total / num_days:.2f}",
         },
-        {
-            "Categoria": "assicurazione",
-            "Numero selezionati": total_skiers if insurance else 0,
-            "Totale categoria": f"€ {insurance_total:.2f}",
-            "Prezzo medio/giorno": f"€ {insurance_total / num_days:.2f}",
-        },
     ]
-    return total, reservation_period, pricing_summary, daily_details, segment_summary, tariff_total, deposit_total, insurance_total
+    return total, reservation_period, pricing_summary, daily_details, segment_summary, tariff_total, deposit_total
 
 
 def get_smtp_settings() -> dict[str, str]:
@@ -337,7 +329,7 @@ def get_smtp_settings() -> dict[str, str]:
     }
 
 
-def send_reservation_email(reservation: dict, total_price: int, customer_email: str, tariff_total: float, deposit_total: float, pricing_summary: list, insurance_total: float) -> tuple[bool, str]:
+def send_reservation_email(reservation: dict, total_price: int, customer_email: str, tariff_total: float, deposit_total: float, pricing_summary: list) -> tuple[bool, str]:
     smtp_settings = get_smtp_settings()
     smtp_server = smtp_settings["server"]
     smtp_port = smtp_settings["port"]
@@ -356,8 +348,8 @@ def send_reservation_email(reservation: dict, total_price: int, customer_email: 
     
     tariff_sconto_carta = tariff_total * 0.95
     tariff_sconto_contanti = tariff_total * 0.93
-    total_card_with_deposit = tariff_sconto_carta + deposit_total + insurance_total
-    total_cash_with_deposit = tariff_sconto_contanti + deposit_total + insurance_total
+    total_card_with_deposit = tariff_sconto_carta + deposit_total
+    total_cash_with_deposit = tariff_sconto_contanti + deposit_total
 
     body_lines = [
         "Customer / Cliente",
@@ -372,7 +364,7 @@ def send_reservation_email(reservation: dict, total_price: int, customer_email: 
     
     for row in pricing_summary:
         categoria = row["Categoria"]
-        if categoria in ("cauzione", "assicurazione"):
+        if categoria == "cauzione":
             continue
         num = row["Numero selezionati"]
         if num <= 0:
@@ -380,18 +372,16 @@ def send_reservation_email(reservation: dict, total_price: int, customer_email: 
         importo = row["Totale categoria"]
         body_lines.append(f"  {categoria.capitalize()}: {num} x {importo}")
     
-    insurance_answer = "Sì / Yes" if insurance_total else "No"
     body_lines.extend([
         "",
         "Riepilogo totali / Payment Summary",
         f"Tariffa totale / Total tariff: € {tariff_total:.2f}",
         f"Cauzione / Deposit: € {deposit_total:.2f}",
-        f"Assicurazione / Insurance: {insurance_answer} - € {insurance_total:.2f}",
         f"Totale generale / Total: € {total_price:.2f}",
         "",
         "Opzioni di pagamento / Payment Options",
-        f"Con carta (5% sconto) / Card (5% discount): € {tariff_sconto_carta:.2f} + cauzione € {deposit_total:.2f} + assicurazione / insurance € {insurance_total:.2f} = € {total_card_with_deposit:.2f}",
-        f"In contanti (7% sconto) / Cash (7% discount): € {tariff_sconto_contanti:.2f} + cauzione € {deposit_total:.2f} + assicurazione / insurance € {insurance_total:.2f} = € {total_cash_with_deposit:.2f}",
+        f"Con carta (5% sconto) / Card (5% discount): € {tariff_sconto_carta:.2f} + cauzione € {deposit_total:.2f} = € {total_card_with_deposit:.2f}",
+        f"In contanti (7% sconto) / Cash (7% discount): € {tariff_sconto_contanti:.2f} + cauzione € {deposit_total:.2f} = € {total_cash_with_deposit:.2f}",
         "",
         f"Email: {customer_email}",
     ])
@@ -540,8 +530,7 @@ def main() -> None:
         div[data-testid="stNumberInput"] label,
         div[data-testid="stTextInput"] p,
         div[data-testid="stDateInput"] p,
-        div[data-testid="stNumberInput"] p,
-        div[data-testid="stCheckbox"] p {
+        div[data-testid="stNumberInput"] p {
             color: #0f172a !important;
             font-weight: 600 !important;
         }
@@ -653,8 +642,7 @@ def main() -> None:
             div[data-testid="stNumberInput"] label,
             div[data-testid="stTextInput"] p,
             div[data-testid="stDateInput"] p,
-            div[data-testid="stNumberInput"] p,
-            div[data-testid="stCheckbox"] p {
+            div[data-testid="stNumberInput"] p {
                 color: #1e3a5f !important;
             }
             div[data-testid="stTable"] table,
@@ -719,8 +707,7 @@ def main() -> None:
             div[data-testid="stNumberInput"] label,
             div[data-testid="stTextInput"] p,
             div[data-testid="stDateInput"] p,
-            div[data-testid="stNumberInput"] p,
-            div[data-testid="stCheckbox"] p {
+            div[data-testid="stNumberInput"] p {
                 color: #e2e8f0 !important;
             }
             div[data-testid="stTable"] table,
@@ -746,7 +733,6 @@ def main() -> None:
         st.session_state.total_price = None
         st.session_state.tariff_total = None
         st.session_state.deposit_total = None
-        st.session_state.insurance_total = None
         st.session_state.selected_period = None
         st.session_state.pricing_summary = None
         st.session_state.daily_details = None
@@ -789,11 +775,6 @@ def main() -> None:
         with category_cols[4]:
             num_baby = st.number_input("Baby (born from 2019 onwards)\n_Baby (nati dal 2019 in avanti)_", min_value=0, max_value=20, value=0)
 
-        st.markdown('<div class="section-label">Insurance || Assicurazione</div>', unsafe_allow_html=True)
-        insurance = st.checkbox(
-            "Add insurance (€1 per person per day) || _Aggiungi l'assicurazione (1 € al giorno a persona)_"
-        )
-
         submit_calc = st.form_submit_button("Calculate _Calcola_", use_container_width=True)
 
     if submit_calc:
@@ -818,7 +799,7 @@ def main() -> None:
         elif num_adulti + num_ridotti + num_young + num_senior + num_baby == 0:
             st.error("Please select at least one person. _Seleziona almeno una persona._")
         else:
-            total_price, selected_period, pricing_summary, daily_details, segment_summary, tariff_total, deposit_total, insurance_total = calculate_total_price(
+            total_price, selected_period, pricing_summary, daily_details, segment_summary, tariff_total, deposit_total = calculate_total_price(
                 data_inizio,
                 num_giorni,
                 num_adulti,
@@ -826,7 +807,6 @@ def main() -> None:
                 num_young,
                 num_senior,
                 num_baby,
-                insurance,
             )
             st.session_state.reservation = {
                 "nome": reservation_reference.strip(),
@@ -844,7 +824,6 @@ def main() -> None:
             st.session_state.total_price = total_price
             st.session_state.tariff_total = tariff_total
             st.session_state.deposit_total = deposit_total
-            st.session_state.insurance_total = insurance_total
             st.session_state.selected_period = selected_period
             st.session_state.pricing_summary = pricing_summary
             st.session_state.daily_details = daily_details
@@ -861,7 +840,7 @@ def main() -> None:
     if st.session_state.reservation is not None:
         table_rows = []
         for row in st.session_state.pricing_summary:
-            if row["Categoria"] in ("cauzione", "assicurazione"):
+            if row["Categoria"] == "cauzione":
                 continue
             quantity = row["Numero selezionati"]
             if quantity <= 0:
@@ -883,11 +862,11 @@ def main() -> None:
 
         tariff_sconto_carta = st.session_state.tariff_total * 0.95
         tariff_sconto_contanti = st.session_state.tariff_total * 0.93
-        total_card_with_deposit = tariff_sconto_carta + st.session_state.deposit_total + st.session_state.insurance_total
-        total_cash_with_deposit = tariff_sconto_contanti + st.session_state.deposit_total + st.session_state.insurance_total
+        total_card_with_deposit = tariff_sconto_carta + st.session_state.deposit_total
+        total_cash_with_deposit = tariff_sconto_contanti + st.session_state.deposit_total
 
         st.markdown('<div class="reservation-card">', unsafe_allow_html=True)
-        summary_cols = st.columns(3)
+        summary_cols = st.columns(2)
 
         with summary_cols[0]:
             st.markdown('<div class="summary-section-title">Total / Totale</div>', unsafe_allow_html=True)
@@ -907,15 +886,6 @@ def main() -> None:
                 label_visibility="collapsed"
             )
 
-        with summary_cols[2]:
-            st.markdown('<div class="summary-section-title">Insurance / Assicurazione</div>', unsafe_allow_html=True)
-            insurance_value = f"€ {st.session_state.insurance_total:.2f}"
-            st.metric(
-                label="Insurance Amount",
-                value=insurance_value,
-                label_visibility="collapsed"
-            )
-
         st.markdown(
             f"""
             <table class="payment-table">
@@ -923,8 +893,7 @@ def main() -> None:
                 <tr>
                   <th>Payment option / Opzione di pagamento</th>
                   <th>Discounted tariff / Tariffa scontata</th>
-                  <th>Insurance (no discount) / Assicurazione (non scontata)</th>
-                  <th>Total with deposit and insurance / Totale con cauzione e assicurazione</th>
+                  <th>Total with deposit / Totale con cauzione</th>
                 </tr>
               </thead>
               <tbody>
@@ -935,7 +904,6 @@ def main() -> None:
                     <strong>(5% discount / 5% sconto)</strong>
                   </td>
                   <td>€ {tariff_sconto_carta:.2f}</td>
-                  <td>€ {st.session_state.insurance_total:.2f}</td>
                   <td><strong>€ {total_card_with_deposit:.2f}</strong></td>
                 </tr>
                 <tr class="payment-row-cash">
@@ -945,7 +913,6 @@ def main() -> None:
                     <strong>(7% discount / 7% sconto)</strong>
                   </td>
                   <td>€ {tariff_sconto_contanti:.2f}</td>
-                  <td>€ {st.session_state.insurance_total:.2f}</td>
                   <td><strong>€ {total_cash_with_deposit:.2f}</strong></td>
                 </tr>
               </tbody>
@@ -963,7 +930,6 @@ def main() -> None:
                 st.session_state.tariff_total,
                 st.session_state.deposit_total,
                 st.session_state.pricing_summary,
-                st.session_state.insurance_total,
             )
             if sent:
                 st.success(message)
@@ -973,3 +939,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
